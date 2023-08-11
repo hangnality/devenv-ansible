@@ -1,0 +1,16 @@
+---
+- name: Check if minikube is installed
+  command: which minikube
+  ignore_errors: yes
+  changed_when: no
+  failed_when: no
+  register: check_command
+
+- name: Download minikube
+  command: chdir={{src_dir}} curl -LO https://storage.googleapis.com/minikube/releases/latest/minikube-linux-amd64
+  when: check_command.rc != 0
+
+- name: Install minikube
+  become: true
+  command: chdir={{src_dir}} install minikube-linux-amd64 /usr/local/bin/minikube
+  when: check_command.rc != 0

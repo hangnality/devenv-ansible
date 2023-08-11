@@ -1,0 +1,95 @@
+---
+# docker そのもののインストールは手作業でやってしまった&覚えていないので略
+
+# .docker/config.json 作成
+# これは Podman 用ではないか (docker は root ユーザーなので) ここでやるの間違ってるかも
+
+- name: Check if .docker/config.json exists
+  command: ls -l {{ansible_env.HOME}}/.docker/config.json
+  ignore_errors: yes
+  changed_when: no
+  failed_when: no
+  register: check_configjson
+
+- name: Make empty .docker/config.json
+  copy:
+    dest: "{{ansible_env.HOME}}/.docker/config.json"
+    content: '{}'
+
+# systemd 対応
+
+- name: Check if docker.service exists
+  become: true
+  command: ls -l /etc/systemd/system/docker.service
+  ignore_errors: yes
+  changed_when: no
+  failed_when: no
+  register: check_service
+
+- name: Download docker.service
+  command: chdir=/etc/systemd/system curl -LO https://raw.githubusercontent.com/moby/moby/master/contrib/init/systemd/docker.service
+  become: yes
+  when: check_service.rc != 0
+
+- name: Download docker.sock
+  command: chdir=/etc/systemd/system curl -LO https://raw.githubusercontent.com/moby/moby/master/contrib/init/systemd/docker.socket
+  become: yes
+  when: check_service.rc != 0
+
+- name: systemd daemon-reload
+  command: systemctl daemon-reload
+  become: yes
+
+- name: enable docker.service
+  command: systemctl enable docker.service
+  become: yes
+
+- name: restart docker.service
+  service:
+    name=docker.service
+    state=restarted
+  become: yes
+
+# sudo なしで実行できるようにする
+
+- name: run whoami without become
+  command: whoami
+  changed_when: no
+  register: whoami
+
+- name: create docker group
+  become: yes
+  group: name=docker
+
+- name: user join to docker group
+  become: yes
+  user: name="{{whoami.stdout}}" append=yes groups=docker
+
+# docker compose
+
+- name: make dir /usr/local/lib/docker/cli-plugins
+  become: yes
+  file:
+    path: /usr/local/lib/docker/cli-plugins
+    state: directory
+
+- name: install docker compose plugin
+  become: yes
+  get_url:
+    url: https://github.com/docker/compose/releases/download/v2.20.2/docker-compose-linux-x86_64
+    dest: /usr/local/lib/docker/cli-plugins/docker-compose
+
+# docker buildx
+
+- name: make dir /usr/local/lib/docker/cli-plugins
+  become: yes
+  file:
+    path: /usr/local/lib/docker/cli-plugins
+    state: directory
+
+- name: install docker builx plugin
+  become: yes
+  get_url:
+    url: https://github.com/docker/buildx/releases/download/v0.11.2/buildx-v0.11.2.linux-amd64
+    dest: /usr/local/lib/docker/cli-plugins/docker-buildx
+    mode: 0775

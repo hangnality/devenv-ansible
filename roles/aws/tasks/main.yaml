@@ -1,0 +1,25 @@
+---
+- name: check if aws command exists
+  command: aws --version
+  ignore_errors: yes
+  changed_when: no
+  failed_when: no
+  register: check_cmd
+
+- name: download archive
+  get_url:
+    url: https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip
+    dest: /tmp/awscliv2.zip
+  when: check_cmd.rc != 0
+
+- name: unarchive
+  ansible.builtin.unarchive:
+    src: /tmp/awscliv2.zip
+    dest: /tmp/
+    remote_src: yes
+  when: check_cmd.rc != 0
+
+- name: install
+  command: /tmp/aws/install
+  become: yes
+  when: check_cmd.rc != 0

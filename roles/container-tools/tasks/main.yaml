@@ -1,0 +1,16 @@
+---
+- include_role:
+    name: container-tools
+    tasks_from: nerdctl.yaml
+
+- include_role:
+    name: container-tools
+    tasks_from: podman.yaml
+
+- include_role:
+    name: container-tools
+    tasks_from: minikube.yaml
+
+- include_role:
+    name: container-tools
+    tasks_from: docker.yaml
