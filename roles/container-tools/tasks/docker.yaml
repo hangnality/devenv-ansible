@@ -1,11 +1,57 @@
 ---
 # docker そのもののインストールは手作業でやってしまった&覚えていないので略
 
+- name: Check if docker archive exist
+  command: ls -l {{src_dir}}/docker-{{docker_ver}}.tgz
+  ignore_errors: yes
+  changed_when: no
+  failed_when: false
+  register: check_files
+
+- name: Download docker
+  command: chdir={{src_dir}} wget "https://download.docker.com/linux/static/stable/x86_64/docker-{{docker_ver}}.tgz"
+  when:
+    - check_files.rc != 0
+
+- name: mkdir
+  file:
+    path: "{{src_dir}}/docker-{{docker_ver}}"
+    state: directory
+
+- name: unarchive
+  ansible.builtin.unarchive:
+    src: "{{src_dir}}/docker-{{docker_ver}}.tgz"
+    dest: "{{src_dir}}/docker-{{docker_ver}}/"
+    remote_src: yes
+  when:
+    - check_files.rc != 0
+
+- name: Install docker
+  copy:
+    src: "{{ src_dir }}/docker-{{ docker_ver }}/docker/{{ item }}"
+    dest: "/usr/local/bin/{{ item }}"
+    remote_src: yes
+    force: yes
+    mode: 0755
+  with_items:
+    - docker
+    - docker-init
+    - docker-proxy
+    - dockerd
+  become: yes
+  when:
+    - check_files.rc != 0
+
 # .docker/config.json 作成
 # これは Podman 用ではないか (docker は root ユーザーなので) ここでやるの間違ってるかも
 
+- name: mkdir
+  file:
+    path: "{{ ansible_env.HOME }}/.docker"
+    state: directory
+
 - name: Check if .docker/config.json exists
-  command: ls -l {{ansible_env.HOME}}/.docker/config.json
+  command: ls -l {{ ansible_env.HOME }}/.docker/config.json
   ignore_errors: yes
   changed_when: no
   failed_when: no
@@ -13,26 +59,41 @@
 
 - name: Make empty .docker/config.json
   copy:
-    dest: "{{ansible_env.HOME}}/.docker/config.json"
+    dest: "{{ ansible_env.HOME }}/.docker/config.json"
     content: '{}'
+
+# sudo なしで実行できるようにする
+
+- name: run whoami without become
+  command: whoami
+  changed_when: no
+  register: whoami
+
+- name: create docker group
+  become: yes
+  group: name=docker
+
+- name: user join to docker group
+  become: yes
+  user: name="{{whoami.stdout}}" append=yes groups=docker
 
 # systemd 対応
 
 - name: Check if docker.service exists
   become: true
-  command: ls -l /etc/systemd/system/docker.service
+  command: ls -l /usr/local/lib/systemd/system/docker.service
   ignore_errors: yes
   changed_when: no
   failed_when: no
   register: check_service
 
 - name: Download docker.service
-  command: chdir=/etc/systemd/system curl -LO https://raw.githubusercontent.com/moby/moby/master/contrib/init/systemd/docker.service
+  command: chdir=/usr/local/lib/systemd/system curl -LO https://raw.githubusercontent.com/moby/moby/master/contrib/init/systemd/docker.service
   become: yes
   when: check_service.rc != 0
 
 - name: Download docker.sock
-  command: chdir=/etc/systemd/system curl -LO https://raw.githubusercontent.com/moby/moby/master/contrib/init/systemd/docker.socket
+  command: chdir=/usr/local/lib/systemd/system curl -LO https://raw.githubusercontent.com/moby/moby/master/contrib/init/systemd/docker.socket
   become: yes
   when: check_service.rc != 0
 
@@ -50,21 +111,6 @@
     state=restarted
   become: yes
 
-# sudo なしで実行できるようにする
-
-- name: run whoami without become
-  command: whoami
-  changed_when: no
-  register: whoami
-
-- name: create docker group
-  become: yes
-  group: name=docker
-
-- name: user join to docker group
-  become: yes
-  user: name="{{whoami.stdout}}" append=yes groups=docker
-
 # docker compose
 
 - name: make dir /usr/local/lib/docker/cli-plugins
@@ -76,7 +122,7 @@
 - name: install docker compose plugin
   become: yes
   get_url:
-    url: https://github.com/docker/compose/releases/download/v2.20.2/docker-compose-linux-x86_64
+    url: https://github.com/docker/compose/releases/download/v2.20.3/docker-compose-linux-x86_64
     dest: /usr/local/lib/docker/cli-plugins/docker-compose
 
 # docker buildx

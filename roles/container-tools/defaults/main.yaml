@@ -1,3 +1,4 @@
 ---
-src_dir: "{{ansible_env.HOME}}/src"
-nerdctl_ver: 1.4.0-linux-amd64
+src_dir: "{{ansible_env.HOME}}/.archives"
+nerdctl_ver: 1.5.0
+docker_ver: 24.0.6

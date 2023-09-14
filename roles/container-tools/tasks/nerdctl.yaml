@@ -1,30 +1,22 @@
 ---
 # install nerdctl
 - name: Check if nerdctl binary files exist
-  command: ls -l {{src_dir}}/nerdctl-full-{{nerdctl_ver}}.tar.gz
+  command: ls -l {{ src_dir }}/nerdctl-full-{{ nerdctl_ver }}-linux-amd64.tar.gz
   ignore_errors: yes
   changed_when: no
   failed_when: false
   register: check_files
 
-- name: Check if nerdctl is installed
-  command: which nerdctl
-  ignore_errors: yes
-  changed_when: no
-  failed_when: false
-  register: check_command
-
 - name: Download nerdctl
-  command: chdir={{src_dir}} wget https://github.com/containerd/nerdctl/releases/download/v1.4.0/nerdctl-full-{{nerdctl_ver}}.tar.gz
+  command: chdir={{ src_dir }} wget https://github.com/containerd/nerdctl/releases/download/v{{ nerdctl_ver }}/nerdctl-full-{{ nerdctl_ver }}-linux-amd64.tar.gz
   when:
     - check_files.rc != 0
-    - check_command.rc != 0
 
 - name: Install nerdctl
-  command: chdir={{src_dir}} tar Cxzvf /usr/local/ nerdctl-full-{{nerdctl_ver}}.tar.gz
+  command: chdir={{ src_dir }} tar Cxzvf /usr/local/ nerdctl-full-{{ nerdctl_ver }}-linux-amd64.tar.gz
+  become: yes
   when:
     - check_files.rc != 0
-    - check_command.rc != 0
 
 # setup rootless nerdctl
 - name: Install uidmap

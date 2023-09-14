@@ -2,21 +2,13 @@
 - name: irorio
   hosts: devservers
   tasks:
-  - name: Install build-essential
+  - name: install packages
     ansible.builtin.apt:
-      name: build-essential
-      state: latest
-    become: yes
-
-  - name: Install peco
-    ansible.builtin.apt:
-      name: peco
-      state: latest
-    become: yes
-
-  - name: install jq
-    ansible.builtin.apt:
-      name: jq
+      name:
+        - build-essential
+        - peco
+        - jq
+        - zip
       state: latest
     become: yes
 
